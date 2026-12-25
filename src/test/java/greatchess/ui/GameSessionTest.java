@@ -6,6 +6,10 @@ import greatchess.model.Square;
 import greatchess.ui.Fakes.ManualExecutor;
 import greatchess.ui.Fakes.RecordingView;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.io.IOException;
+import java.nio.file.Path;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -156,5 +160,54 @@ class GameSessionTest {
         assertEquals(4, session.game().moves().size());
         assertTrue(session.isPaused());
         assertEquals(0, executor.pending());
+    }
+
+    @Test
+    void saveAndLoadContinueTheSameGame(@TempDir Path dir) throws IOException {
+        humanVsRandom();
+        session.clickSquare(sq("e3"));
+        session.clickSquare(sq("e4"));
+        executor.runNext();
+        Path file = dir.resolve("game.save.json");
+        session.save(file);
+        var moves = session.game().moves();
+
+        GameSession other = Fakes.session(new RecordingView(), new ManualExecutor());
+        other.load(file);
+        assertEquals(moves, other.game().moves());
+        assertEquals(session.settings().white(), other.settings().white());
+        assertEquals(session.settings().black(), other.settings().black());
+        assertEquals(moves.get(1), other.lastMove());
+        assertTrue(other.humanToMove());
+    }
+
+    @Test
+    void loadedBotGameContinuesIdentically(@TempDir Path dir) throws IOException {
+        session.newGame(Fakes.settings(PlayerType.RANDOM, PlayerType.RANDOM, 3));
+        executor.runAll(10);
+        session.pause();
+        executor.runAll(1);
+        Path file = dir.resolve("bots.save.json");
+        session.save(file);
+        session.resume();
+        executor.runAll(10);
+        var expected = session.game().moves();
+
+        ManualExecutor otherExecutor = new ManualExecutor();
+        GameSession other = Fakes.session(new RecordingView(), otherExecutor);
+        other.load(file);
+        otherExecutor.runAll(10);
+        assertEquals(expected, other.game().moves());
+    }
+
+    @Test
+    void missingFileIsReportedAsException() {
+        try {
+            session.load(Path.of("нет-такого-файла.json"));
+        } catch (IOException e) {
+            assertNotNull(e.getMessage());
+            return;
+        }
+        throw new AssertionError("ожидалось исключение");
     }
 }

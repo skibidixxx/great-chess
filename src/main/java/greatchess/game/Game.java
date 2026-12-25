@@ -227,4 +227,22 @@ public final class Game {
         }
         return moves;
     }
+
+    /**
+     * Позиция, с которой началась партия.
+     *
+     * @return копия доски
+     */
+    public Board startBoard() {
+        return startBoard.copy();
+    }
+
+    /**
+     * Кто ходил первым.
+     *
+     * @return цвет
+     */
+    public Color startSide() {
+        return startSide;
+    }
 }

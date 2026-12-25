@@ -6,6 +6,7 @@ import javax.swing.UIManager;
 import java.awt.GraphicsEnvironment;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
+import java.nio.file.Path;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -20,7 +21,7 @@ public final class Main {
     /**
      * Запуск приложения.
      *
-     * @param args не используются
+     * @param args необязательный путь к сохранённой партии
      */
     public static void main(String[] args) {
         if (GraphicsEnvironment.isHeadless()) {
@@ -29,6 +30,9 @@ public final class Main {
         }
         SwingUtilities.invokeLater(() -> {
             JFrame frame = createFrame();
+            if (args.length > 0) {
+                ((GamePanel) frame.getContentPane()).load(Path.of(args[0]));
+            }
             frame.setVisible(true);
         });
     }

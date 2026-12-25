@@ -10,7 +10,11 @@ import greatchess.game.Move;
 import greatchess.model.Color;
 import greatchess.model.Square;
 import greatchess.model.piece.Piece;
+import greatchess.storage.GameStorage;
+import greatchess.storage.SavedGame;
 
+import java.io.IOException;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.Executor;
@@ -281,6 +285,40 @@ final class GameSession {
         lastMove = moves.isEmpty() ? null : moves.get(moves.size() - 1);
         paused = !settings.hasHuman();
         view.positionChanged();
+        continueGame();
+    }
+
+    // ---- файлы --------------------------------------------------------------------------
+
+    /**
+     * Сохраняет партию вместе с настройками и состоянием генератора случайных чисел.
+     *
+     * @param file файл
+     * @throws IOException если записать не удалось
+     */
+    void save(Path file) throws IOException {
+        if (thinking) {
+            throw new IllegalStateException("бот думает, подождите");
+        }
+        GameStorage.save(new SavedGame(game, settings.white(), settings.black(),
+                settings.seed(), random.state()), file);
+        view.showMessage("Партия сохранена в " + file.getFileName() + ".");
+    }
+
+    /**
+     * Загружает партию и продолжает её с того же места.
+     *
+     * @param file файл
+     * @throws IOException если файл не читается или испорчен
+     */
+    void load(Path file) throws IOException {
+        SavedGame saved = GameStorage.load(file);
+        GameSettings loaded = new GameSettings(saved.white(), saved.black(), saved.seed());
+        start(saved.game(), loaded, new SeededRandom(saved.randomState()));
+        List<Move> moves = game.moves();
+        lastMove = moves.isEmpty() ? null : moves.get(moves.size() - 1);
+        view.positionChanged();
+        view.showMessage("Партия загружена из " + file.getFileName() + ": ходов " + moves.size() + ".");
         continueGame();
     }
 }

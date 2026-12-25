@@ -1,11 +1,13 @@
 package greatchess.ui;
 
 import greatchess.game.GameEvent;
+import greatchess.storage.SaveFormatException;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
+import javax.swing.JFileChooser;
 import javax.swing.JLabel;
 import javax.swing.JMenu;
 import javax.swing.JMenuBar;
@@ -16,12 +18,16 @@ import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
+import javax.swing.filechooser.FileNameExtensionFilter;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Window;
 import java.awt.event.KeyEvent;
+import java.io.IOException;
+import java.nio.file.NoSuchFileException;
+import java.nio.file.Path;
 import java.util.List;
 
 /**
@@ -41,6 +47,8 @@ final class GamePanel extends JPanel implements GameView {
     private final JTextArea log = new JTextArea();
     private final JButton undoButton = new JButton("Отменить ход");
     private final JButton pauseButton = new JButton(PAUSE);
+    /** Создаётся при первом обращении: диалог выбора файла не нужен в тестах без экрана. */
+    private JFileChooser chooser;
 
     /**
      * Создаёт панель; сессия создаётся снаружи, чтобы в тестах подставить синхронные потоки.
@@ -122,6 +130,8 @@ final class GamePanel extends JPanel implements GameView {
 
         JMenu game = new JMenu("Партия");
         game.add(item("Новая партия...", KeyEvent.VK_N, this::newGame));
+        game.add(item("Загрузить...", KeyEvent.VK_O, this::load));
+        game.add(item("Сохранить...", KeyEvent.VK_S, this::save));
         game.addSeparator();
         game.add(item("Выход", KeyEvent.VK_Q, this::exit));
         bar.add(game);
@@ -170,6 +180,55 @@ final class GamePanel extends JPanel implements GameView {
             session.pause();
         }
         pauseButton.setText(session.isPaused() ? RESUME : PAUSE);
+    }
+
+    private JFileChooser chooser() {
+        if (chooser == null) {
+            chooser = new JFileChooser(Path.of("").toAbsolutePath().toFile());
+            chooser.setFileFilter(new FileNameExtensionFilter("Партия великих шахмат (*.json)", "json"));
+        }
+        return chooser;
+    }
+
+    private void save() {
+        chooser().setDialogTitle("Сохранить партию");
+        if (chooser().showSaveDialog(this) != JFileChooser.APPROVE_OPTION) {
+            return;
+        }
+        Path file = chooser().getSelectedFile().toPath();
+        if (!file.getFileName().toString().endsWith(".json")) {
+            file = file.resolveSibling(file.getFileName() + ".save.json");
+        }
+        try {
+            session.save(file);
+        } catch (IOException | IllegalStateException e) {
+            error("Не удалось сохранить: " + e.getMessage());
+        }
+    }
+
+    private void load() {
+        chooser().setDialogTitle("Загрузить партию");
+        if (chooser().showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
+            load(chooser().getSelectedFile().toPath());
+        }
+    }
+
+    /**
+     * Загружает партию из файла, сообщая об ошибках в окне.
+     *
+     * @param file файл
+     */
+    void load(Path file) {
+        try {
+            log.setText("");
+            session.load(file);
+        } catch (NoSuchFileException e) {
+            error("Нет такого файла: " + e.getFile());
+        } catch (SaveFormatException e) {
+            error("Файл партии испорчен: " + e.getMessage());
+        } catch (IOException e) {
+            error("Не удалось прочитать файл: " + e.getMessage());
+        }
     }
 
     private void rules() {
