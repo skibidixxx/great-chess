@@ -1,0 +1,11 @@
+target/
+*.class
+
+# настройки IDE
+.idea/
+*.iml
+.vscode/
+
+# сохранённые партии
+saves/
+*.save.json
