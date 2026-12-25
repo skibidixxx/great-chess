@@ -1,0 +1,265 @@
+package greatchess.ui;
+
+import greatchess.bot.Bot;
+import greatchess.bot.PlayerType;
+import greatchess.bot.RandomBot;
+import greatchess.bot.SeededRandom;
+import greatchess.game.Game;
+import greatchess.game.GameEvent;
+import greatchess.game.Move;
+import greatchess.model.Color;
+import greatchess.model.Square;
+import greatchess.model.piece.Piece;
+
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.Executor;
+import java.util.function.Consumer;
+import java.util.stream.Collectors;
+
+/**
+ * Состояние одной партии в окне: выбранная фигура, чей ход, ходы ботов. Это посредник между
+ * моделью ({@link Game}) и представлением ({@link GameView}); сам он ничего не рисует, поэтому
+ * его можно проверять тестами без экрана.
+ *
+ * <p>Боты думают в фоновом потоке {@code worker}, а результат применяется в потоке интерфейса
+ * через {@code uiThread}. В тестах оба могут выполнять задачу сразу.
+ */
+final class GameSession {
+
+    private final GameView view;
+    private final Executor worker;
+    private final Consumer<Runnable> uiThread;
+
+    private Game game = new Game();
+    private GameSettings settings = GameSettings.defaults();
+    private SeededRandom random = new SeededRandom(settings.seed());
+
+    private Square selected;
+    private Set<Square> targets = Set.of();
+    private Move lastMove;
+    private boolean thinking;
+    private boolean paused;
+    /** Растёт при каждой новой партии: результат бота для старой партии отбрасывается. */
+    private int generation;
+    private int botDelayMillis;
+
+    /**
+     * Создаёт сессию.
+     *
+     * @param view     представление
+     * @param worker   где думают боты
+     * @param uiThread как вернуться в поток интерфейса
+     */
+    GameSession(GameView view, Executor worker, Consumer<Runnable> uiThread) {
+        this.view = view;
+        this.worker = worker;
+        this.uiThread = uiThread;
+    }
+
+    /** Пауза между ходами ботов в партии без человека, чтобы за ней можно было следить. */
+    void setBotDelayMillis(int millis) {
+        botDelayMillis = millis;
+    }
+
+    // ---- состояние для представления ----------------------------------------------------
+
+    Game game() {
+        return game;
+    }
+
+    GameSettings settings() {
+        return settings;
+    }
+
+    Square selected() {
+        return selected;
+    }
+
+    Set<Square> targets() {
+        return targets;
+    }
+
+    Move lastMove() {
+        return lastMove;
+    }
+
+    boolean isThinking() {
+        return thinking;
+    }
+
+    boolean isPaused() {
+        return paused;
+    }
+
+    /** Клетка короля под шахом или {@code null}. */
+    Square checkedKing() {
+        return game.isCheck() ? game.board().kingSquare(game.sideToMove()) : null;
+    }
+
+    PlayerType playerToMove() {
+        return game.sideToMove() == Color.WHITE ? settings.white() : settings.black();
+    }
+
+    boolean humanToMove() {
+        return playerToMove() == PlayerType.HUMAN && !game.status().isOver();
+    }
+
+    /** Текст строки состояния: чей ход, шах, результат. */
+    String statusText() {
+        if (game.status().isOver()) {
+            return Text.describe(game.status());
+        }
+        String text = Text.sideToMove(game.sideToMove()) + " (" + Text.name(playerToMove()) + ")";
+        if (game.isCheck()) {
+            text += ". Шах!";
+        }
+        return text;
+    }
+
+    // ---- управление партией -------------------------------------------------------------
+
+    /**
+     * Начинает новую партию с заданными настройками.
+     *
+     * @param newSettings настройки
+     */
+    void newGame(GameSettings newSettings) {
+        start(new Game(), newSettings, new SeededRandom(newSettings.seed()));
+        view.positionChanged();
+        view.showMessage("Новая партия. Белые: " + Text.name(settings.white())
+                + ", чёрные: " + Text.name(settings.black()) + ".");
+        continueGame();
+    }
+
+    private void start(Game newGame, GameSettings newSettings, SeededRandom newRandom) {
+        generation++;
+        thinking = false;
+        paused = false;
+        game = newGame;
+        settings = newSettings;
+        random = newRandom;
+        clearSelection();
+        lastMove = null;
+        view.thinkingChanged(false);
+    }
+
+    /** Освобождает потоки перебора при закрытии окна. */
+    void close() {
+        generation++;
+    }
+
+    /** Остановить партию ботов после текущего хода. */
+    void pause() {
+        paused = true;
+        view.showMessage("Пауза.");
+    }
+
+    /** Продолжить партию ботов. */
+    void resume() {
+        paused = false;
+        continueGame();
+    }
+
+    /**
+     * Щелчок по клетке: выбрать свою фигуру или сделать ход выбранной фигурой.
+     *
+     * @param square клетка
+     */
+    void clickSquare(Square square) {
+        if (thinking) {
+            view.showMessage("Бот думает, подождите.");
+            return;
+        }
+        if (!humanToMove()) {
+            return;
+        }
+        if (selected != null && targets.contains(square)) {
+            Move move = new Move(selected, square);
+            clearSelection();
+            apply(move);
+            continueGame();
+            return;
+        }
+        Piece piece = game.pieceAt(square);
+        if (piece != null && piece.color() == game.sideToMove()) {
+            select(square);
+        } else if (selected != null) {
+            view.showMessage(Text.capitalized(game.pieceAt(selected).type()) + " " + selected
+                    + " так не ходит. Допустимые ходы отмечены точками.");
+        } else if (piece != null) {
+            view.showMessage("Сейчас " + Text.sideToMove(game.sideToMove()).toLowerCase() + ".");
+        }
+        view.positionChanged();
+    }
+
+    private void select(Square square) {
+        selected = square;
+        targets = game.legalMoves().stream()
+                .filter(move -> move.from().equals(square))
+                .map(Move::to)
+                .collect(Collectors.toSet());
+        if (targets.isEmpty()) {
+            view.showMessage("У этой фигуры нет допустимых ходов.");
+        }
+    }
+
+    private void clearSelection() {
+        selected = null;
+        targets = Set.of();
+    }
+
+    private void apply(Move move) {
+        List<GameEvent> events = game.makeMove(move);
+        lastMove = move;
+        view.eventsHappened(events);
+        view.positionChanged();
+    }
+
+    /** Если ход за ботом - запустить его в фоне. */
+    void continueGame() {
+        if (thinking || paused || game.status().isOver() || playerToMove() == PlayerType.HUMAN) {
+            return;
+        }
+        Bot bot = bot(playerToMove());
+        Game current = game;
+        int expected = generation;
+        boolean slowDown = !settings.hasHuman() && botDelayMillis > 0;
+        setThinking(true);
+        worker.execute(() -> {
+            long started = System.currentTimeMillis();
+            Move move = bot.chooseMove(current);
+            if (slowDown) {
+                sleepRemaining(started + botDelayMillis);
+            }
+            uiThread.accept(() -> {
+                if (expected != generation) {
+                    return;
+                }
+                setThinking(false);
+                apply(move);
+                continueGame();
+            });
+        });
+    }
+
+    private void setThinking(boolean value) {
+        thinking = value;
+        view.thinkingChanged(value);
+    }
+
+    private static void sleepRemaining(long until) {
+        long rest = until - System.currentTimeMillis();
+        if (rest > 0) {
+            try {
+                Thread.sleep(rest);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }
+    }
+
+    private Bot bot(PlayerType type) {
+        return new RandomBot(random);
+    }
+}

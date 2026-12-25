@@ -1,0 +1,244 @@
+package greatchess.ui;
+
+import greatchess.game.GameEvent;
+
+import javax.swing.BorderFactory;
+import javax.swing.Box;
+import javax.swing.BoxLayout;
+import javax.swing.JButton;
+import javax.swing.JLabel;
+import javax.swing.JMenu;
+import javax.swing.JMenuBar;
+import javax.swing.JMenuItem;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JTextArea;
+import javax.swing.KeyStroke;
+import javax.swing.SwingUtilities;
+import java.awt.BorderLayout;
+import java.awt.Component;
+import java.awt.Dimension;
+import java.awt.Font;
+import java.awt.Window;
+import java.awt.event.KeyEvent;
+import java.util.List;
+
+/**
+ * Главная панель: доска слева, справа состояние партии, кнопки и журнал ходов.
+ * Реализует {@link GameView}, поэтому сессия сообщает ей обо всех изменениях.
+ */
+final class GamePanel extends JPanel implements GameView {
+
+    private static final String PAUSE = "Пауза";
+    private static final String RESUME = "Продолжить";
+    private static final String THINKING = "Бот думает...";
+
+    private final GameSession session;
+    private final BoardPanel board = new BoardPanel();
+    private final JLabel status = new JLabel();
+    private final JLabel message = new JLabel(" ");
+    private final JTextArea log = new JTextArea();
+    private final JButton pauseButton = new JButton(PAUSE);
+
+    /**
+     * Создаёт панель; сессия создаётся снаружи, чтобы в тестах подставить синхронные потоки.
+     *
+     * @param sessionFactory создаёт сессию для этого представления
+     */
+    GamePanel(java.util.function.Function<GameView, GameSession> sessionFactory) {
+        super(new BorderLayout(8, 8));
+        session = sessionFactory.apply(this);
+        setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
+        board.setSquareListener(session::clickSquare);
+        add(board, BorderLayout.CENTER);
+        add(sidePanel(), BorderLayout.EAST);
+        message.setBorder(BorderFactory.createEmptyBorder(2, 4, 2, 4));
+        add(message, BorderLayout.SOUTH);
+        positionChanged();
+    }
+
+    GameSession session() {
+        return session;
+    }
+
+    BoardPanel board() {
+        return board;
+    }
+
+    String statusText() {
+        return status.getText();
+    }
+
+    String messageText() {
+        return message.getText();
+    }
+
+    String logText() {
+        return log.getText();
+    }
+
+    private JPanel sidePanel() {
+        JPanel side = new JPanel();
+        side.setLayout(new BoxLayout(side, BoxLayout.Y_AXIS));
+        side.setPreferredSize(new Dimension(300, 0));
+        status.setFont(status.getFont().deriveFont(Font.BOLD, 15f));
+        status.setAlignmentX(LEFT_ALIGNMENT);
+        side.add(status);
+        side.add(Box.createVerticalStrut(8));
+
+        JPanel buttons = new JPanel(new java.awt.GridLayout(0, 2, 6, 6));
+        buttons.setAlignmentX(LEFT_ALIGNMENT);
+        JButton newGame = new JButton("Новая партия");
+        newGame.addActionListener(e -> newGame());
+        buttons.add(newGame);
+        pauseButton.addActionListener(e -> togglePause());
+        buttons.add(pauseButton);
+        buttons.setMaximumSize(new Dimension(Integer.MAX_VALUE, buttons.getPreferredSize().height));
+        side.add(buttons);
+        side.add(Box.createVerticalStrut(8));
+
+        JLabel logTitle = new JLabel("Журнал партии");
+        logTitle.setAlignmentX(LEFT_ALIGNMENT);
+        side.add(logTitle);
+        log.setEditable(false);
+        log.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
+        JScrollPane scroll = new JScrollPane(log);
+        scroll.setAlignmentX(LEFT_ALIGNMENT);
+        side.add(scroll);
+        return side;
+    }
+
+    /**
+     * Строка меню окна.
+     *
+     * @return меню
+     */
+    JMenuBar createMenuBar() {
+        JMenuBar bar = new JMenuBar();
+
+        JMenu game = new JMenu("Партия");
+        game.add(item("Новая партия...", KeyEvent.VK_N, this::newGame));
+        game.addSeparator();
+        game.add(item("Выход", KeyEvent.VK_Q, this::exit));
+        bar.add(game);
+
+        JMenu move = new JMenu("Ход");
+        move.add(item("Пауза / продолжить партию ботов", KeyEvent.VK_P, this::togglePause));
+        bar.add(move);
+
+        JMenu view = new JMenu("Вид");
+        view.add(item("Перевернуть доску", KeyEvent.VK_F, () -> board.setFlipped(!board.isFlipped())));
+        bar.add(view);
+
+        JMenu help = new JMenu("Справка");
+        help.add(item("Правила", KeyEvent.VK_F1, this::rules));
+        help.add(item("О программе", 0, this::about));
+        bar.add(help);
+        return bar;
+    }
+
+    private static JMenuItem item(String title, int key, Runnable action) {
+        JMenuItem item = new JMenuItem(title);
+        if (key == KeyEvent.VK_F1) {
+            item.setAccelerator(KeyStroke.getKeyStroke(key, 0));
+        } else if (key != 0) {
+            item.setAccelerator(KeyStroke.getKeyStroke(key, KeyEvent.CTRL_DOWN_MASK));
+        }
+        item.addActionListener(e -> action.run());
+        return item;
+    }
+
+    // ---- действия -----------------------------------------------------------------------
+
+    private void newGame() {
+        GameSettings settings = new NewGameDialog(session.settings()).show(this);
+        if (settings != null) {
+            log.setText("");
+            session.newGame(settings);
+        }
+    }
+
+    private void togglePause() {
+        if (session.isPaused()) {
+            session.resume();
+        } else {
+            session.pause();
+        }
+        pauseButton.setText(session.isPaused() ? RESUME : PAUSE);
+    }
+
+    private void rules() {
+        JTextArea text = new JTextArea(RulesText.RULES);
+        text.setEditable(false);
+        text.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
+        JOptionPane.showMessageDialog(this, new JScrollPane(text), "Правила", JOptionPane.PLAIN_MESSAGE);
+    }
+
+    private void about() {
+        JOptionPane.showMessageDialog(this,
+                "Великие шахматы 10x10\nЗадание по ООП на Java, вариант 27.\n"
+                        + "Картинки фигур: набор Cburnett (CC BY-SA 3.0) и три фигуры в том же стиле.",
+                "О программе", JOptionPane.INFORMATION_MESSAGE);
+    }
+
+    private void exit() {
+        session.close();
+        Window window = window();
+        if (window != null) {
+            window.dispose();
+        }
+    }
+
+    private Window window() {
+        return SwingUtilities.getWindowAncestor(this);
+    }
+
+    private void error(String text) {
+        showMessage(text);
+        JOptionPane.showMessageDialog(this, text, "Ошибка", JOptionPane.ERROR_MESSAGE);
+    }
+
+    // ---- GameView -----------------------------------------------------------------------
+
+    @Override
+    public void positionChanged() {
+        board.setPosition(session.game().board());
+        board.setSelected(session.selected());
+        board.setTargets(session.targets());
+        board.setLastMove(session.lastMove());
+        board.setCheckedKing(session.checkedKing());
+        status.setText(session.statusText());
+        pauseButton.setText(session.isPaused() ? RESUME : PAUSE);
+        pauseButton.setEnabled(!session.settings().hasHuman() && !session.game().status().isOver());
+    }
+
+    @Override
+    public void eventsHappened(List<GameEvent> events) {
+        for (GameEvent event : events) {
+            log.append(Text.describe(event) + System.lineSeparator());
+        }
+        log.setCaretPosition(log.getDocument().getLength());
+    }
+
+    @Override
+    public void showMessage(String text) {
+        message.setText(text);
+    }
+
+    @Override
+    public void thinkingChanged(boolean thinking) {
+        setCursor(thinking ? java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.WAIT_CURSOR)
+                : java.awt.Cursor.getDefaultCursor());
+        if (thinking) {
+            message.setText(THINKING);
+        } else if (THINKING.equals(message.getText())) {
+            message.setText(" ");
+        }
+    }
+
+    /** Удобный доступ для тестов: компонент, на который приходят щелчки. */
+    Component clickTarget() {
+        return board;
+    }
+}
