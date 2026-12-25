@@ -153,6 +153,10 @@ final class GamePanel extends JPanel implements GameView {
         view.add(item("Перевернуть доску", KeyEvent.VK_F, () -> board.setFlipped(!board.isFlipped())));
         bar.add(view);
 
+        JMenu tools = new JMenu("Инструменты");
+        tools.add(item("Замер скорости перебора...", KeyEvent.VK_B, this::benchmark));
+        bar.add(tools);
+
         JMenu help = new JMenu("Справка");
         help.add(item("Правила", KeyEvent.VK_F1, this::rules));
         help.add(item("О программе", 0, this::about));
@@ -248,6 +252,10 @@ final class GamePanel extends JPanel implements GameView {
                 error("Не удалось открыть партию: " + e.getMessage());
             }
         }
+    }
+
+    private void benchmark() {
+        BenchmarkPanel.showDialog(window(), session.settings());
     }
 
     private void rules() {
