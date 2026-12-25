@@ -43,6 +43,7 @@ public final class GameStorage {
             Long randomState,
             PlayerType white,
             PlayerType black,
+            Integer depth,
             Position start,
             List<String> moves,
             Position position,
@@ -88,6 +89,7 @@ public final class GameStorage {
                 saved.randomState(),
                 saved.white(),
                 saved.black(),
+                saved.depth(),
                 new Position(game.startSide(), game.startBoard().toRows()),
                 game.moves().stream().map(Move::toString).toList(),
                 new Position(game.sideToMove(), game.board().toRows()),
@@ -125,6 +127,7 @@ public final class GameStorage {
                     game,
                     data.white(),
                     data.black(),
+                    data.depth(),
                     data.seed(),
                     data.randomState());
         } catch (IllegalArgumentException | IllegalMoveException e) {
@@ -137,10 +140,14 @@ public final class GameStorage {
             throw new SaveFormatException("Неизвестный формат файла");
         }
         boolean complete = Stream.of(data.seed(), data.randomState(), data.white(), data.black(),
+                        data.depth(),
                         data.start(), data.moves(), data.position(), data.status())
                 .allMatch(Objects::nonNull);
         if (!complete || data.start().sideToMove() == null || data.position().sideToMove() == null) {
             throw new SaveFormatException("В файле сохранения не хватает полей");
+        }
+        if (data.depth() < 1) {
+            throw new SaveFormatException("Неверная глубина перебора: " + data.depth());
         }
     }
 }

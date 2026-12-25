@@ -49,6 +49,7 @@ class ReplayTest {
                 game,
                 PlayerType.RANDOM,
                 PlayerType.RANDOM,
+                3,
                 11,
                 random.state()));
 

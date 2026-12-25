@@ -89,7 +89,7 @@ final class Fakes {
 
     /** Настройки партии независимо от того, какие параметры уже есть. */
     static GameSettings settings(PlayerType white, PlayerType black, long seed) {
-        return new GameSettings(white, black, seed);
+        return new GameSettings(white, black, 1, seed);
     }
 
     /** Без экрана {@code validate()} ничего не делает, поэтому раскладываем вручную. */

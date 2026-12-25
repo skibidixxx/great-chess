@@ -4,7 +4,11 @@ import greatchess.bot.Bot;
 import greatchess.bot.Evaluator;
 import greatchess.bot.PlayerType;
 import greatchess.bot.RandomBot;
+import greatchess.bot.SearchBot;
+import greatchess.bot.SearchResult;
+import greatchess.bot.Searcher;
 import greatchess.bot.SeededRandom;
+import greatchess.bot.SequentialSearch;
 import greatchess.game.Game;
 import greatchess.game.GameEvent;
 import greatchess.game.Move;
@@ -39,10 +43,12 @@ final class GameSession {
     private Game game = new Game();
     private GameSettings settings = GameSettings.defaults();
     private SeededRandom random = new SeededRandom(settings.seed());
+    private Searcher searcher = new SequentialSearch();
 
     private Square selected;
     private Set<Square> targets = Set.of();
     private Move lastMove;
+    private Move hint;
     private boolean thinking;
     private boolean paused;
     /** Растёт при каждой новой партии: результат бота для старой партии отбрасывается. */
@@ -87,6 +93,10 @@ final class GameSession {
 
     Move lastMove() {
         return lastMove;
+    }
+
+    Move hint() {
+        return hint;
     }
 
     boolean isThinking() {
@@ -149,14 +159,33 @@ final class GameSession {
         game = newGame;
         settings = newSettings;
         random = newRandom;
+        searcher = createSearcher(newSettings);
         clearSelection();
         lastMove = null;
         view.thinkingChanged(false);
     }
 
+    private Searcher createSearcher(GameSettings newSettings) {
+        if (searcher instanceof AutoCloseable closeable) {
+            closeQuietly(closeable);
+        }
+        return new SequentialSearch();
+    }
+
+    private static void closeQuietly(AutoCloseable closeable) {
+        try {
+            closeable.close();
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     /** Освобождает потоки перебора при закрытии окна. */
     void close() {
         generation++;
+        if (searcher instanceof AutoCloseable closeable) {
+            closeQuietly(closeable);
+        }
     }
 
     /** Остановить партию ботов после текущего хода. */
@@ -205,6 +234,7 @@ final class GameSession {
 
     private void select(Square square) {
         selected = square;
+        hint = null;
         targets = game.legalMoves().stream()
                 .filter(move -> move.from().equals(square))
                 .map(Move::to)
@@ -217,6 +247,7 @@ final class GameSession {
     private void clearSelection() {
         selected = null;
         targets = Set.of();
+        hint = null;
     }
 
     private void apply(Move move) {
@@ -270,6 +301,9 @@ final class GameSession {
     }
 
     private Bot bot(PlayerType type) {
+        if (type == PlayerType.BOT) {
+            return new SearchBot(searcher, settings.depth(), random);
+        }
         return new RandomBot(random);
     }
 
@@ -294,6 +328,29 @@ final class GameSession {
         continueGame();
     }
 
+    /** Спросить у перебора лучший ход за сторону, которая сейчас ходит. */
+    void requestHint() {
+        if (thinking || game.status().isOver()) {
+            return;
+        }
+        Game current = game;
+        int expected = generation;
+        setThinking(true);
+        worker.execute(() -> {
+            SearchResult result = searcher.search(current.board(), current.sideToMove(), settings.depth());
+            uiThread.accept(() -> {
+                if (expected != generation) {
+                    return;
+                }
+                setThinking(false);
+                hint = result.best();
+                view.showMessage("Подсказка: " + Text.name(current.pieceAt(hint.from()).type()) + " "
+                        + hint + " (оценка " + result.score() + ", просмотрено позиций: " + result.nodes() + ")");
+                view.positionChanged();
+            });
+        });
+    }
+
     // ---- файлы --------------------------------------------------------------------------
 
     /**
@@ -306,7 +363,7 @@ final class GameSession {
         if (thinking) {
             throw new IllegalStateException("бот думает, подождите");
         }
-        GameStorage.save(new SavedGame(game, settings.white(), settings.black(),
+        GameStorage.save(new SavedGame(game, settings.white(), settings.black(), settings.depth(),
                 settings.seed(), random.state()), file);
         view.showMessage("Партия сохранена в " + file.getFileName() + ".");
     }
@@ -319,7 +376,7 @@ final class GameSession {
      */
     void load(Path file) throws IOException {
         SavedGame saved = GameStorage.load(file);
-        GameSettings loaded = new GameSettings(saved.white(), saved.black(), saved.seed());
+        GameSettings loaded = new GameSettings(saved.white(), saved.black(), saved.depth(), saved.seed());
         start(saved.game(), loaded, new SeededRandom(saved.randomState()));
         List<Move> moves = game.moves();
         lastMove = moves.isEmpty() ? null : moves.get(moves.size() - 1);

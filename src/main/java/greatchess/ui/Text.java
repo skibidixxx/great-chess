@@ -44,6 +44,7 @@ final class Text {
         return switch (player) {
             case HUMAN -> "человек";
             case RANDOM -> "случайный бот";
+            case BOT -> "бот с перебором";
         };
     }
 

@@ -5,5 +5,7 @@ public enum PlayerType {
     /** Человек за консолью. */
     HUMAN,
     /** Бот со случайными ходами. */
-    RANDOM
+    RANDOM,
+    /** Бот с перебором. */
+    BOT
 }

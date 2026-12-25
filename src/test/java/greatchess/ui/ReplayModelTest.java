@@ -26,7 +26,7 @@ class ReplayModelTest {
         for (int i = 0; i < plies && !game.status().isOver(); i++) {
             game.makeMove(bot.chooseMove(game));
         }
-        return new SavedGame(game, PlayerType.RANDOM, PlayerType.RANDOM, 11, 0);
+        return new SavedGame(game, PlayerType.RANDOM, PlayerType.RANDOM, 1, 11, 0);
     }
 
     @Test

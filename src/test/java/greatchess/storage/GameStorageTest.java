@@ -25,6 +25,7 @@ class GameStorageTest {
                 game,
                 PlayerType.HUMAN,
                 PlayerType.RANDOM,
+                3,
                 7,
                 123456789L);
     }
@@ -49,6 +50,7 @@ class GameStorageTest {
         assertEquals(saved.game().sideToMove(), loaded.game().sideToMove());
         assertEquals(saved.white(), loaded.white());
         assertEquals(saved.black(), loaded.black());
+        assertEquals(saved.depth(), loaded.depth());
         assertEquals(saved.seed(), loaded.seed());
         assertEquals(saved.randomState(), loaded.randomState());
     }
@@ -79,6 +81,14 @@ class GameStorageTest {
     @ValueSource(strings = {"не json", "{}", "[]", "{\"format\": \"great-chess\", \"version\": 1}"})
     void brokenFileIsRejected(String json) {
         assertThrows(SaveFormatException.class, () -> GameStorage.fromJson(json));
+    }
+
+    @Test
+    void zeroSearchDepthIsRejected() {
+        String json = GameStorage.toJson(savedGame(afterTwoMoves()));
+        String broken = json.replace("\"depth\": 3", "\"depth\": 0");
+
+        assertThrows(SaveFormatException.class, () -> GameStorage.fromJson(broken));
     }
 
     @ParameterizedTest

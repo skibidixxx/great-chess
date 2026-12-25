@@ -216,4 +216,28 @@ class GameSessionTest {
         humanVsRandom();
         assertEquals(0, session.evaluation());
     }
+
+    @Test
+    void hintSuggestsALegalMove() {
+        humanVsRandom();
+        session.requestHint();
+        assertTrue(session.isThinking());
+        executor.runNext();
+        assertFalse(session.isThinking());
+        assertNotNull(session.hint());
+        assertTrue(session.game().legalMoves().contains(session.hint()));
+        assertTrue(view.lastMessage().startsWith("Подсказка"), view.lastMessage());
+        session.clickSquare(sq("e3"));
+        assertNull(session.hint(), "выбор фигуры убирает подсказку");
+    }
+
+    @Test
+    void searchBotPlaysAgainstHuman() {
+        session.newGame(Fakes.settings(PlayerType.HUMAN, PlayerType.BOT, 1));
+        session.clickSquare(sq("e3"));
+        session.clickSquare(sq("e4"));
+        executor.runNext();
+        assertEquals(2, session.game().moves().size());
+        assertEquals("бот с перебором", Text.name(session.settings().black()));
+    }
 }

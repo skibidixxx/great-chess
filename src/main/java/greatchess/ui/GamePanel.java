@@ -47,6 +47,7 @@ final class GamePanel extends JPanel implements GameView {
     private final JLabel message = new JLabel(" ");
     private final JTextArea log = new JTextArea();
     private final JButton undoButton = new JButton("Отменить ход");
+    private final JButton hintButton = new JButton("Подсказка");
     private final JButton pauseButton = new JButton(PAUSE);
     /** Создаётся при первом обращении: диалог выбора файла не нужен в тестах без экрана. */
     private JFileChooser chooser;
@@ -106,6 +107,8 @@ final class GamePanel extends JPanel implements GameView {
         buttons.add(newGame);
         undoButton.addActionListener(e -> session.undo());
         buttons.add(undoButton);
+        hintButton.addActionListener(e -> session.requestHint());
+        buttons.add(hintButton);
         pauseButton.addActionListener(e -> togglePause());
         buttons.add(pauseButton);
         buttons.setMaximumSize(new Dimension(Integer.MAX_VALUE, buttons.getPreferredSize().height));
@@ -142,6 +145,7 @@ final class GamePanel extends JPanel implements GameView {
 
         JMenu move = new JMenu("Ход");
         move.add(item("Отменить ход", KeyEvent.VK_Z, session::undo));
+        move.add(item("Подсказка", KeyEvent.VK_H, session::requestHint));
         move.add(item("Пауза / продолжить партию ботов", KeyEvent.VK_P, this::togglePause));
         bar.add(move);
 
@@ -285,12 +289,14 @@ final class GamePanel extends JPanel implements GameView {
         board.setSelected(session.selected());
         board.setTargets(session.targets());
         board.setLastMove(session.lastMove());
+        board.setHint(session.hint());
         board.setCheckedKing(session.checkedKing());
         status.setText(session.statusText());
         evaluation.setText(String.format("Оценка позиции для белых: %+.2f", session.evaluation() / 100.0));
         pauseButton.setText(session.isPaused() ? RESUME : PAUSE);
         pauseButton.setEnabled(!session.settings().hasHuman() && !session.game().status().isOver());
         undoButton.setEnabled(session.game().canUndo());
+        hintButton.setEnabled(!session.game().status().isOver());
     }
 
     @Override
