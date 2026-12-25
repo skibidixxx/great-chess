@@ -132,6 +132,7 @@ final class GamePanel extends JPanel implements GameView {
         game.add(item("Новая партия...", KeyEvent.VK_N, this::newGame));
         game.add(item("Загрузить...", KeyEvent.VK_O, this::load));
         game.add(item("Сохранить...", KeyEvent.VK_S, this::save));
+        game.add(item("Повтор партии по журналу...", KeyEvent.VK_R, this::replay));
         game.addSeparator();
         game.add(item("Выход", KeyEvent.VK_Q, this::exit));
         bar.add(game);
@@ -228,6 +229,17 @@ final class GamePanel extends JPanel implements GameView {
             error("Файл партии испорчен: " + e.getMessage());
         } catch (IOException e) {
             error("Не удалось прочитать файл: " + e.getMessage());
+        }
+    }
+
+    private void replay() {
+        chooser().setDialogTitle("Повтор партии");
+        if (chooser().showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
+            try {
+                ReplayPanel.showDialog(window(), chooser().getSelectedFile().toPath());
+            } catch (IOException e) {
+                error("Не удалось открыть партию: " + e.getMessage());
+            }
         }
     }
 
