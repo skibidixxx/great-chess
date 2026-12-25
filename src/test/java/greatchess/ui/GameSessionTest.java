@@ -125,4 +125,36 @@ class GameSessionTest {
         humanVsRandom();
         assertNull(session.checkedKing());
     }
+
+    @Test
+    void undoAgainstBotTakesBackBothMoves() {
+        humanVsRandom();
+        session.clickSquare(sq("e3"));
+        session.clickSquare(sq("e4"));
+        executor.runNext();
+        session.undo();
+        assertEquals(0, session.game().moves().size());
+        assertTrue(session.humanToMove());
+        assertNull(session.lastMove());
+        assertEquals(2, view.events.stream().filter(e -> e instanceof GameEvent.MoveUndone).count());
+    }
+
+    @Test
+    void undoWithoutMovesOnlyExplains() {
+        humanVsRandom();
+        session.undo();
+        assertTrue(view.lastMessage().contains("нечего"));
+    }
+
+    @Test
+    void undoInBotGamePausesIt() {
+        session.newGame(Fakes.settings(PlayerType.RANDOM, PlayerType.RANDOM, 6));
+        executor.runAll(4);
+        session.pause();
+        executor.runAll(1);
+        session.undo();
+        assertEquals(4, session.game().moves().size());
+        assertTrue(session.isPaused());
+        assertEquals(0, executor.pending());
+    }
 }

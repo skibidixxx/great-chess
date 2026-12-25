@@ -55,4 +55,12 @@ public sealed interface GameEvent {
      */
     record GameEnded(GameStatus result) implements GameEvent {
     }
+
+    /**
+     * Ход отменён.
+     *
+     * @param move отменённый ход
+     */
+    record MoveUndone(Move move) implements GameEvent {
+    }
 }

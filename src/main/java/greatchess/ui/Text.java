@@ -65,6 +65,9 @@ final class Text {
         if (event instanceof GameEvent.GameEnded ended) {
             return describe(ended.result());
         }
+        if (event instanceof GameEvent.MoveUndone undone) {
+            return "Ход " + undone.move() + " отменён.";
+        }
         throw new IllegalArgumentException("неизвестное событие " + event);
     }
 

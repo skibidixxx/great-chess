@@ -39,6 +39,7 @@ final class GamePanel extends JPanel implements GameView {
     private final JLabel status = new JLabel();
     private final JLabel message = new JLabel(" ");
     private final JTextArea log = new JTextArea();
+    private final JButton undoButton = new JButton("Отменить ход");
     private final JButton pauseButton = new JButton(PAUSE);
 
     /**
@@ -92,6 +93,8 @@ final class GamePanel extends JPanel implements GameView {
         JButton newGame = new JButton("Новая партия");
         newGame.addActionListener(e -> newGame());
         buttons.add(newGame);
+        undoButton.addActionListener(e -> session.undo());
+        buttons.add(undoButton);
         pauseButton.addActionListener(e -> togglePause());
         buttons.add(pauseButton);
         buttons.setMaximumSize(new Dimension(Integer.MAX_VALUE, buttons.getPreferredSize().height));
@@ -124,6 +127,7 @@ final class GamePanel extends JPanel implements GameView {
         bar.add(game);
 
         JMenu move = new JMenu("Ход");
+        move.add(item("Отменить ход", KeyEvent.VK_Z, session::undo));
         move.add(item("Пауза / продолжить партию ботов", KeyEvent.VK_P, this::togglePause));
         bar.add(move);
 
@@ -211,6 +215,7 @@ final class GamePanel extends JPanel implements GameView {
         status.setText(session.statusText());
         pauseButton.setText(session.isPaused() ? RESUME : PAUSE);
         pauseButton.setEnabled(!session.settings().hasHuman() && !session.game().status().isOver());
+        undoButton.setEnabled(session.game().canUndo());
     }
 
     @Override

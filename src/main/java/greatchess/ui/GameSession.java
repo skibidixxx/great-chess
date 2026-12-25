@@ -262,4 +262,25 @@ final class GameSession {
     private Bot bot(PlayerType type) {
         return new RandomBot(random);
     }
+
+    /** Отменить последний ход; против бота - и его ответ, чтобы снова ходил человек. */
+    void undo() {
+        if (thinking) {
+            view.showMessage("Бот думает, подождите.");
+            return;
+        }
+        if (!game.canUndo()) {
+            view.showMessage("Отменять нечего.");
+            return;
+        }
+        clearSelection();
+        do {
+            view.eventsHappened(game.undo());
+        } while (game.canUndo() && settings.hasHuman() && playerToMove() != PlayerType.HUMAN);
+        List<Move> moves = game.moves();
+        lastMove = moves.isEmpty() ? null : moves.get(moves.size() - 1);
+        paused = !settings.hasHuman();
+        view.positionChanged();
+        continueGame();
+    }
 }

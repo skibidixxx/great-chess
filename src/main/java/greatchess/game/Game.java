@@ -80,6 +80,32 @@ public final class Game {
         return events;
     }
 
+    /**
+     * Отменяет последний ход.
+     *
+     * @return событие об отмене
+     * @throws IllegalStateException если ходов ещё не было
+     */
+    public List<GameEvent> undo() {
+        if (history.isEmpty()) {
+            throw new IllegalStateException("Нет ходов для отмены");
+        }
+        MoveCommand command = history.pop();
+        command.undo();
+        sideToMove = sideToMove.opposite();
+        status = evaluateStatus();
+        return List.of(new GameEvent.MoveUndone(command.move()));
+    }
+
+    /**
+     * Есть ли что отменять.
+     *
+     * @return true, если сделан хотя бы один ход
+     */
+    public boolean canUndo() {
+        return !history.isEmpty();
+    }
+
     private void checkLegal(Move move) {
         if (status.isOver()) {
             throw new IllegalMoveException("Партия уже окончена");
