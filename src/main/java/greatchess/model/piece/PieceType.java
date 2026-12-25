@@ -8,6 +8,14 @@ import java.util.function.Function;
 public enum PieceType {
     /** Король. */
     KING('K', King::new),
+    /** Генерал: ходит как ферзь. */
+    GENERAL('G', General::new),
+    /** Жираф: ферзь + конь. */
+    GIRAFFE('J', Giraffe::new),
+    /** Визирь: слон + конь. */
+    VIZIER('V', Vizier::new),
+    /** Боевая машина: ладья + конь. */
+    WAR_MACHINE('M', WarMachine::new),
     /** Конь. */
     KNIGHT('N', Knight::new),
     /** Слон. */

@@ -4,6 +4,7 @@ import greatchess.model.Board;
 import greatchess.model.Color;
 import greatchess.model.Square;
 
+import java.util.List;
 import java.util.Set;
 
 /**
@@ -32,4 +33,14 @@ public interface MovementRule {
      * @return true, если клетка под ударом этой фигуры
      */
     boolean attacks(Board board, Square from, Color color, Square target);
+
+    /**
+     * Составное правило: «ходит как это или как другое».
+     *
+     * @param other второе правило
+     * @return объединение двух правил
+     */
+    default MovementRule combine(MovementRule other) {
+        return new CompositeRule(List.of(this, other));
+    }
 }
