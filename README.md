@@ -101,7 +101,7 @@ java -jar target/great-chess.jar
 | `model.piece` | фигуры: `Piece` и по классу на каждый вид |
 | `model.movement` | правила движения: прыжок, скольжение, составное, пешка |
 | `game` | партия `Game`, ход `MoveCommand`, генератор ходов, ничья, события |
-| `bot` | боты |
+| `bot` | боты, оценка позиции |
 | `storage` | сохранение в JSON |
 | `ui` | окно Swing: доска `BoardPanel`, картинки фигур `PieceImages`, сессия партии `GameSession` |
 

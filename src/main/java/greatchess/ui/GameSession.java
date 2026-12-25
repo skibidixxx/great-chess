@@ -1,6 +1,7 @@
 package greatchess.ui;
 
 import greatchess.bot.Bot;
+import greatchess.bot.Evaluator;
 import greatchess.bot.PlayerType;
 import greatchess.bot.RandomBot;
 import greatchess.bot.SeededRandom;
@@ -107,6 +108,11 @@ final class GameSession {
 
     boolean humanToMove() {
         return playerToMove() == PlayerType.HUMAN && !game.status().isOver();
+    }
+
+    /** Оценка позиции с точки зрения белых, в сотых долях пешки. */
+    int evaluation() {
+        return Evaluator.evaluate(game.board(), Color.WHITE);
     }
 
     /** Текст строки состояния: чей ход, шах, результат. */

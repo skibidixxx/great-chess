@@ -210,4 +210,10 @@ class GameSessionTest {
         }
         throw new AssertionError("ожидалось исключение");
     }
+
+    @Test
+    void startPositionIsBalanced() {
+        humanVsRandom();
+        assertEquals(0, session.evaluation());
+    }
 }

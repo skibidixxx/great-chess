@@ -43,6 +43,7 @@ final class GamePanel extends JPanel implements GameView {
     private final GameSession session;
     private final BoardPanel board = new BoardPanel();
     private final JLabel status = new JLabel();
+    private final JLabel evaluation = new JLabel();
     private final JLabel message = new JLabel(" ");
     private final JTextArea log = new JTextArea();
     private final JButton undoButton = new JButton("Отменить ход");
@@ -94,6 +95,8 @@ final class GamePanel extends JPanel implements GameView {
         status.setFont(status.getFont().deriveFont(Font.BOLD, 15f));
         status.setAlignmentX(LEFT_ALIGNMENT);
         side.add(status);
+        evaluation.setAlignmentX(LEFT_ALIGNMENT);
+        side.add(evaluation);
         side.add(Box.createVerticalStrut(8));
 
         JPanel buttons = new JPanel(new java.awt.GridLayout(0, 2, 6, 6));
@@ -284,6 +287,7 @@ final class GamePanel extends JPanel implements GameView {
         board.setLastMove(session.lastMove());
         board.setCheckedKing(session.checkedKing());
         status.setText(session.statusText());
+        evaluation.setText(String.format("Оценка позиции для белых: %+.2f", session.evaluation() / 100.0));
         pauseButton.setText(session.isPaused() ? RESUME : PAUSE);
         pauseButton.setEnabled(!session.settings().hasHuman() && !session.game().status().isOver());
         undoButton.setEnabled(session.game().canUndo());
