@@ -126,6 +126,52 @@ public final class Board {
         return king != null && isAttacked(king, color.opposite());
     }
 
+    /**
+     * Строит доску из 10 строк. Первая строка — 10-я горизонталь, символы слева направо — от a до j.
+     * Заглавная буква — белая фигура, строчная — чёрная, точка — пустая клетка.
+     *
+     * @param rows 10 строк по 10 символов
+     * @return доска
+     * @throws IllegalArgumentException если строки заданы неверно
+     */
+    public static Board fromRows(List<String> rows) {
+        if (rows == null || rows.size() != Square.SIZE) {
+            throw new IllegalArgumentException("Нужно ровно 10 строк доски");
+        }
+        Board board = new Board();
+        for (int i = 0; i < Square.SIZE; i++) {
+            String row = rows.get(i);
+            if (row == null || row.length() != Square.SIZE) {
+                throw new IllegalArgumentException("В строке доски должно быть 10 символов: " + row);
+            }
+            for (int file = 0; file < Square.SIZE; file++) {
+                char symbol = row.charAt(file);
+                if (symbol != '.') {
+                    board.put(Square.of(file, Square.SIZE - 1 - i), Piece.fromSymbol(symbol));
+                }
+            }
+        }
+        return board;
+    }
+
+    /**
+     * Доска в формате {@link #fromRows(List)}.
+     *
+     * @return 10 строк сверху вниз
+     */
+    public List<String> toRows() {
+        List<String> rows = new ArrayList<>(Square.SIZE);
+        for (int rank = Square.SIZE - 1; rank >= 0; rank--) {
+            StringBuilder row = new StringBuilder(Square.SIZE);
+            for (int file = 0; file < Square.SIZE; file++) {
+                Piece piece = get(Square.of(file, rank));
+                row.append(piece == null ? '.' : piece.symbol());
+            }
+            rows.add(row.toString());
+        }
+        return rows;
+    }
+
     @Override
     public boolean equals(Object other) {
         return this == other || other instanceof Board board && Arrays.equals(cells, board.cells);
