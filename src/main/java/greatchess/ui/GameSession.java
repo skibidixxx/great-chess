@@ -2,6 +2,7 @@ package greatchess.ui;
 
 import greatchess.bot.Bot;
 import greatchess.bot.Evaluator;
+import greatchess.bot.ParallelSearch;
 import greatchess.bot.PlayerType;
 import greatchess.bot.RandomBot;
 import greatchess.bot.SearchBot;
@@ -168,6 +169,9 @@ final class GameSession {
     private Searcher createSearcher(GameSettings newSettings) {
         if (searcher instanceof AutoCloseable closeable) {
             closeQuietly(closeable);
+        }
+        if (newSettings.threads() > 1) {
+            return new ParallelSearch(newSettings.threads());
         }
         return new SequentialSearch();
     }
@@ -376,7 +380,8 @@ final class GameSession {
      */
     void load(Path file) throws IOException {
         SavedGame saved = GameStorage.load(file);
-        GameSettings loaded = new GameSettings(saved.white(), saved.black(), saved.depth(), saved.seed());
+        GameSettings loaded = new GameSettings(saved.white(), saved.black(), saved.depth(),
+                settings.threads(), saved.seed());
         start(saved.game(), loaded, new SeededRandom(saved.randomState()));
         List<Move> moves = game.moves();
         lastMove = moves.isEmpty() ? null : moves.get(moves.size() - 1);

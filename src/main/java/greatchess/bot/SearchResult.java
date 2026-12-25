@@ -32,4 +32,14 @@ public record SearchResult(List<Move> bestMoves, int score, long nodes) {
     public Move best() {
         return bestMoves.get(0);
     }
+
+    /**
+     * Тот же ли это ответ: те же лучшие ходы с той же оценкой. Число позиций не сравнивается.
+     *
+     * @param other другой результат
+     * @return true, если ответы совпадают
+     */
+    public boolean sameAnswer(SearchResult other) {
+        return score == other.score && bestMoves.equals(other.bestMoves);
+    }
 }

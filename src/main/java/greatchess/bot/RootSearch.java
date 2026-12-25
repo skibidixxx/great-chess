@@ -9,6 +9,7 @@ import greatchess.model.Color;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Общий алгоритм перебора (паттерн «Шаблонный метод»). Наследники решают только,
@@ -48,7 +49,7 @@ public abstract class RootSearch implements Searcher {
         }
 
         // общая для всех задач граница отсечения
-        int[] bound = {-AlphaBeta.INFINITY};
+        AtomicInteger bound = new AtomicInteger(-AlphaBeta.INFINITY);
         // первый ход считаем раньше остальных, чтобы у них уже была хорошая граница
         MoveScore first = scoreMove(root.copy(), moves.get(0), side, depth, bound);
 
@@ -67,15 +68,15 @@ public abstract class RootSearch implements Searcher {
         return new SearchResult(bestMoves, best, nodes);
     }
 
-    private static MoveScore scoreMove(Board board, Move move, Color side, int depth, int[] bound) {
-        int alpha = bound[0];
+    private static MoveScore scoreMove(Board board, Move move, Color side, int depth, AtomicInteger bound) {
+        int alpha = bound.get();
         AlphaBeta.Counter counter = new AlphaBeta.Counter();
         new MoveCommand(board, move).execute();
         int score = -AlphaBeta.negamax(board, side.opposite(), depth - 1,
                 -AlphaBeta.INFINITY, -alpha, 1, counter);
         // на 1 ниже найденного, чтобы равные ему ходы тоже получили точную оценку;
         // у отсечённого хода score <= alpha, и граница от него не изменится
-        bound[0] = Math.max(bound[0], score - 1);
+        bound.accumulateAndGet(score - 1, Math::max);
         return new MoveScore(move, score, counter.nodes);
     }
 
