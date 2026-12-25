@@ -23,6 +23,9 @@ public final class Movements {
     public static final MovementRule DIAGONAL = new SlidingRule(List.of(
             new Step(1, 1), new Step(1, -1), new Step(-1, -1), new Step(-1, 1)));
 
+    /** Ход пешки. */
+    public static final MovementRule PAWN = new PawnRule();
+
     private Movements() {
     }
 }

@@ -21,7 +21,9 @@ public enum PieceType {
     /** Слон. */
     BISHOP('B', Bishop::new),
     /** Ладья. */
-    ROOK('R', Rook::new);
+    ROOK('R', Rook::new),
+    /** Пешка. */
+    PAWN('P', Pawn::new);
 
     private final char symbol;
     private final Function<Color, Piece> factory;
