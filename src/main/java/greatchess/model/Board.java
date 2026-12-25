@@ -98,6 +98,34 @@ public final class Board {
         return copy;
     }
 
+    /**
+     * Бьёт ли хоть одна фигура цвета {@code attacker} клетку {@code target}.
+     *
+     * @param target   клетка
+     * @param attacker цвет нападающих
+     * @return true, если клетка под ударом
+     */
+    public boolean isAttacked(Square target, Color attacker) {
+        for (Square from : Square.all()) {
+            Piece piece = get(from);
+            if (piece != null && piece.color() == attacker && piece.attacks(this, from, target)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Под шахом ли король.
+     *
+     * @param color цвет короля
+     * @return true, если король есть и его бьёт соперник
+     */
+    public boolean isInCheck(Color color) {
+        Square king = kingSquare(color);
+        return king != null && isAttacked(king, color.opposite());
+    }
+
     @Override
     public boolean equals(Object other) {
         return this == other || other instanceof Board board && Arrays.equals(cells, board.cells);
